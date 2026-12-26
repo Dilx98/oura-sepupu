@@ -216,7 +216,7 @@ button.chip.on,span.chip{background:var(--acc);color:var(--accInk)}span.chip{min
 #login{max-width:420px;margin:40px auto;padding:0 16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* Versi peribadi: tiada kerja rumah, streak, kereta, kamera AI, jemputan, kongsi kitaran */
-#strk,#fab,#camMenu,#t-rumah,#t-kereta,a[data-t="rumah"],a.linkc[href="#kereta"],.card:has(#rjPie),details:has(#fJemput),label:has(#kKongsi),label:has(#jSiapa){display:none!important}
+#strk,#fab,#camMenu,#t-rumah,#t-kereta,a[data-t="rumah"],a.linkc[href="#kereta"],.card:has(#rjPie),details:has(#fJemput),label:has(#kKongsi),label:has(#jSiapa),#keluar{display:none!important}
 </style>
 </head>
 <body>
@@ -245,6 +245,7 @@ button.chip.on,span.chip{background:var(--acc);color:var(--accInk)}span.chip{min
 
 <main id="app" class="hide">
 <section class="tab" id="t-utama">
+  <a href="#profil" class="card row linkc hide" id="bkIngat" style="border:1px solid var(--acc)"><span><b style="font-weight:500" data-i="bk_ingat"></b><br><span class="mut" data-i="bk_ingat_sub"></span></span><span class="mut" style="font-size:20px">›</span></a>
   <div class="hero">
     <svg class="gauge" viewBox="0 0 120 82" aria-hidden="true"><path d="M12 62A48 48 0 0 1 108 62" fill="none" stroke="#24384d" stroke-width="10" stroke-linecap="round"/><path d="M12 62A48 48 0 0 1 108 62" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="1 5.6" pathLength="100" transform="translate(0,-9) scale(1,1.15)" opacity=".0"/><path id="gArc" d="M12 62A48 48 0 0 1 108 62" fill="none" stroke="url(#gG)" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/><defs><linearGradient id="gG"><stop offset="0" stop-color="#00d27a"/><stop offset=".6" stop-color="#ffd200"/><stop offset="1" stop-color="#e10600"/></linearGradient></defs><g id="gNeedle" transform="rotate(-90 60 62)"><path d="M58 62L60 20L62 62z" fill="#fff"/></g><circle cx="60" cy="62" r="6" fill="#e10600" stroke="#fff" stroke-width="2"/><text x="60" y="80" text-anchor="middle" font-size="11" fill="#9fb6c9" font-family="Titillium Web,sans-serif" font-weight="700" id="gTxt">0%</text></svg>
     <div class="mut" data-i="hero_label"></div>
@@ -407,6 +408,9 @@ button.chip.on,span.chip{background:var(--acc);color:var(--accInk)}span.chip{min
     <button type="submit" style="width:100%" data-i="jemput_btn"></button>
     <p class="mut" id="ahliList"></p>
   </form></details>
+  <div class="card" id="cBackup"><h2 data-i="bk_title"></h2><p class="mut" style="margin:2px 0 12px" id="bkNota"></p>
+    <button type="button" id="bkSimpan" class="go" style="width:100%;margin-bottom:8px" data-i="bk_simpan"></button>
+    <button type="button" id="bkPulih" style="width:100%" data-i="bk_pulih"></button><input type="file" id="bkFail" accept="application/json,.json" hidden></div>
   <button type="button" id="keluar" style="width:100%;margin:6px 0 20px;color:var(--pink)" data-i="keluar"></button>
 </section>
 <p class="mut" style="text-align:center;margin:20px 0">by Dilx98 · v<span id="ver"></span></p>
@@ -426,13 +430,89 @@ button.chip.on,span.chip{background:var(--acc);color:var(--accInk)}span.chip{min
 <label style="color:#ccc;text-align:left"><span data-i="zum"></span><input type="range" id="cropZ" min="1" max="4" step="0.01" value="1"></label>
 <div class="row" style="gap:8px"><button type="button" id="cropBatal" data-i="batal"></button><button type="button" id="cropPutar" data-i="putar"></button><button type="button" class="go" id="cropSimpan" data-i="simpan"></button></div></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* OURA Lokal: pengganti Supabase. Semua data disimpan dalam phone (localStorage + IndexedDB untuk gambar). */
+(function(){
+const KEY='oura_db_v1',UID='saya';
+let db;try{db=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){db={}}
+const simpan=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem('oura_ubah',Date.now())}catch(e){alert('Storan phone penuh. Sila backup dan padam resit lama.')}};
+const jadual=t=>(db[t]||(db[t]=[]));
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():'x'+Date.now().toString(36)+Math.random().toString(36).slice(2);
+const salin=o=>JSON.parse(JSON.stringify(o));
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+function pembina(t){
+  let op='select',val=null,opt={};const tapis=[];let satu=false;
+  const padan=r=>tapis.every(([k,v])=>String(r[k])===String(v));
+  const b={
+    select(){return b},
+    insert(v){op='insert';val=v;return b},
+    update(v){op='update';val=v;return b},
+    upsert(v,o){op='upsert';val=v;opt=o||{};return b},
+    delete(){op='delete';return b},
+    eq(k,v){tapis.push([k,v]);return b},
+    order(){return b},limit(){return b},
+    maybeSingle(){satu=true;return b},single(){satu=true;return b},
+    then(ok,no){return Promise.resolve().then(jalan).then(ok,no)}
+  };
+  function jalan(){
+    const T=jadual(t),now=new Date().toISOString();
+    if(op==='select'){const r=T.filter(padan).map(salin);return{data:satu?(r[0]||null):r,error:null}}
+    if(op==='insert'){const a=(Array.isArray(val)?val:[val]).map(x=>({id:uuid(),created_at:now,...salin(x)}));T.push(...a);simpan();return{data:a,error:null}}
+    if(op==='update'){T.forEach(r=>{if(padan(r))Object.assign(r,salin(val))});simpan();return{data:null,error:null}}
+    if(op==='delete'){db[t]=T.filter(r=>!padan(r));simpan();return{data:null,error:null}}
+    if(op==='upsert'){const kunci=(opt.onConflict||'id').split(',').map(s=>s.trim());
+      (Array.isArray(val)?val:[val]).forEach(x=>{const ada=T.find(r=>kunci.every(k=>x[k]!==undefined&&String(r[k])===String(x[k])));
+        if(ada)Object.assign(ada,salin(x));else T.push({id:x.id??uuid(),created_at:now,...salin(x)})});simpan();return{data:null,error:null}}
+  }
+  return b;
+}
+
+/* gambar (avatar/resit) dalam IndexedDB */
+const idb=new Promise((ok,no)=>{const r=indexedDB.open('oura_fail',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(m,fn)=>{const d=await idb;return new Promise((ok,no)=>{const s=d.transaction('f',m).objectStore('f');const q=fn(s);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})};
+const urlDari=async p=>{const b=await tx('readonly',s=>s.get(p));return b?URL.createObjectURL(b):null};
+const storan={from(){return{
+  async upload(p,blob){try{await tx('readwrite',s=>s.put(blob,p));return{data:{path:p},error:null}}catch(e){return{data:null,error:e}}},
+  async remove(ps){for(const p of ps)await tx('readwrite',s=>s.delete(p));return{data:null,error:null}},
+  async createSignedUrl(p){const u=await urlDari(p);return u?{data:{signedUrl:u},error:null}:{data:null,error:{message:'tiada'}}},
+  async createSignedUrls(ps){const r=[];for(const p of ps)r.push({path:p,signedUrl:await urlDari(p)});return{data:r,error:null}}
+}}};
+
+/* backup & pulih */
+const b64=blob=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(blob)});
+window.ouraBackup=async function(){
+  const d=await idb,fail={};
+  await new Promise(ok=>{const s=d.transaction('f').objectStore('f').openCursor();s.onsuccess=async e=>{const c=e.target.result;if(!c)return ok();fail[c.key]=c.value;c.continue()}});
+  for(const k in fail)fail[k]=await b64(fail[k]);
+  const isi=JSON.stringify({app:'OURA',versi:1,tarikh:new Date().toISOString(),db,fail});
+  const nama='OURA-backup-'+new Date().toISOString().slice(0,10)+'.json',f=new File([isi],nama,{type:'application/json'});
+  localStorage.setItem('oura_backup_akhir',Date.now());
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:nama});return true}catch(e){if(e.name==='AbortError')return false}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=nama;document.body.appendChild(a);a.click();a.remove();return true;
+};
+window.ouraPulih=async function(file){
+  const o=JSON.parse(await file.text());if(o.app!=='OURA'||!o.db)throw new Error('Fail ini bukan backup OURA');
+  db=o.db;simpan();
+  for(const[k,u] of Object.entries(o.fail||{})){const blob=await (await fetch(u)).blob();await tx('readwrite',s=>s.put(blob,k))}
+  return true;
+};
+window.ouraHariSejakBackup=()=>{const t=+localStorage.getItem('oura_backup_akhir')||0;return t?Math.floor((Date.now()-t)/864e5):null};
+
+window.supabase={createClient(){return{
+  from:pembina,
+  async rpc(n){if(n==='rumah_sertai'){const A=jadual('rumah_ahli');if(!A.some(a=>a.user_id===UID)){A.push({user_id:UID,nama:'Saya',jejak_kitaran:true,kongsi_kitaran:false,kitaran_panjang:28,haid_panjang:5,created_at:new Date().toISOString()});simpan()}return{data:'ahli',error:null}}return{data:null,error:{message:'tiada'}}},
+  auth:{async getSession(){return{data:{session:{user:{id:UID}}}}},async getUser(){return{data:{user:{id:UID,email:''}}}},async signOut(){return{}},async signInWithPassword(){return{}},async signUp(){return{data:{}}}},
+  channel(){const c={on(){return c},subscribe(f){f&&f('SUBSCRIBED');return c}};return c},
+  storage:storan,
+  functions:{async invoke(){return{data:null,error:{message:'Tiada AI dalam versi ini'}}}}
+}}};
+})();
+</script>
 <script>
 {
 const VERSI='1.0.0';
-// ==== TETAPAN SUPABASE (isi URL dan publishable key projek sendiri) ====
-const SB_URL='__SB_URL__',SB_KEY='__SB_KEY__';
-const sb=supabase.createClient(SB_URL,SB_KEY);
+const sb=supabase.createClient();
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -452,7 +532,7 @@ kat_title:'Belanja kitaran ni',jumlah:'Jumlah',belum_belanja:'Belum ada belanja 
 jadual:'Jadual',hari_ni:'Hari ni',esok:'Esok',tiada:'Tiada apa-apa',kr_belum:(a,b)=>`Kerja rumah: ${a} belum siap daripada ${b}`,
 catat:'Catat belanja',jumlahRM:'Jumlah (RM)',tarikh:'Tarikh',kategori:'Kategori',bayar_guna:'Bayar guna',nota:'Nota',nota_ph:'cth: nasi lemak, Gentari, Lotus',simpan:'Simpan',
 amaran_mb:'Kad Maybank sepatutnya dibekukan. Guna kad RHB.',resit_semak:'Semak maklumat dari resit, kemudian tekan Simpan.',resit_gagal:'AI tak dapat baca jumlah. Isi sendiri, kemudian tekan Simpan.',buang:'Buang',
-rekod_bulan:'Rekod kitaran ni',hari_gaji:'Hari duit masuk (1–28)',belum_rekod:'Belum ada rekod.',lihat_resit:'Lihat resit',padam:'Padam',pasti:'Pasti?',
+rekod_bulan:'Rekod kitaran ni',bk_title:'Backup data',bk_simpan:'Backup sekarang',bk_pulih:'Pulihkan dari fail backup',bk_nota:n=>n===null?'Data disimpan dalam phone ini sahaja. Belum pernah backup.':`Data disimpan dalam phone ini sahaja. Backup terakhir ${n} hari lepas.`,bk_ok:'Backup siap. Simpan fail tu dalam Files atau Google Drive.',bk_pulih_ok:'Data dipulihkan. Memuat semula…',bk_pulih_tanya:'Ganti SEMUA data dalam phone ini dengan data dari fail backup?',bk_gagal:'Gagal: ',bk_ingat:'Masa untuk backup data',bk_ingat_sub:'Dah lebih 30 hari. Tekan sini, kemudian Backup sekarang.',hari_gaji:'Hari duit masuk (1–28)',belum_rekod:'Belum ada rekod.',lihat_resit:'Lihat resit',padam:'Padam',pasti:'Pasti?',
 tetapan:'Tetapan bajet',gaji:'Duit masuk sebulan (elaun, PTPTN, gaji part-time)',had_bulan:'Had belanja sebulan',had_makan:'Had makan luar',bayar_hutang:'Bayar hutang sebulan',simpan_tetapan:'Simpan tetapan',
 hutang_title:'Kad yang perlu dilangsaikan',hutang_sub:'Kad ni dibekukan. Bayar sahaja, jangan guna.',belum_hutang:'Belum ada hutang direkod.',
 rekod_bayar:'Rekod bayaran',kad:'Kad',simpan_bayar:'Simpan bayaran',sejarah:'Sejarah bayaran',belum_bayar:'Belum ada bayaran.',
@@ -472,7 +552,7 @@ tambah_kr:'Tambah kerja rumah',kerja:'Kerja',kerja_ph:'cth: Vacuum rumah, basuh 
 tukar_gambar:'Tekan gambar untuk tukar',nama:'Nama',tema:'Tema',t_gelap:'Gelap',t_terang:'Terang',t_oren:'Oren',t_titik:'Titik',t_mono:'Mono',t_litar:'Litar',t_krayon:'Krayon',c_title:'Laraskan gambar',c_sub:'Seret untuk ubah kedudukan. Cubit atau guna slider untuk zum.',zum:'Zum',putar:'Putar',batal:'Batal',t_jurnal:'Jurnal',t_kaca:'Kaca',bahasa:'Bahasa',
 jemput:'Jemput ahli rumah',jemput_sub:'Masukkan email ahli. Bila dia daftar guna email ni, terus boleh masuk.',jemput_btn:'Jemput',ahli:'Ahli: ',menunggu:' · Menunggu: ',keluar:'Log keluar',
 disimpan:x=>'Disimpan '+x,masuk_jumlah:'Masukkan jumlah',tetapan_ok:'Tetapan disimpan',jemput_ok:'Jemputan disimpan',hutang_dulu:'Tambah hutang dulu',bayar_ok:'Bayaran direkod',hutang_ok:'Hutang disimpan',kal_ok:'Ditambah ke kalendar',kr_ok:'Kerja rumah ditambah',dipadam:'Dipadam',gagal_simpan:'Gagal simpan: ',gagal_buka:'Gagal buka resit',
-resit_ok:x=>'Resit dibaca: '+x,resit_tak:'Tak dapat baca resit sepenuhnya',gagal_gambar:'Gagal proses gambar',ai_baca:'AI sedang baca resit…',versi:v=>`Versi baru ${v}, memuat semula…`,live:n=>`Log masuk sebagai ${n} · data live`,muat:'Memuatkan data…',ralat_muat:'Ralat muat data',gambar_ok:'Gambar profil disimpan',nama_ok:'Nama disimpan',
+resit_ok:x=>'Resit dibaca: '+x,resit_tak:'Tak dapat baca resit sepenuhnya',gagal_gambar:'Gagal proses gambar',ai_baca:'AI sedang baca resit…',versi:v=>`Versi baru ${v}, memuat semula…`,live:n=>`Data disimpan dalam phone ini`,muat:'Memuatkan data…',ralat_muat:'Ralat muat data',gambar_ok:'Gambar profil disimpan',nama_ok:'Nama disimpan',
 HARI:['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'],HP:['Isn','Sel','Rab','Kha','Jum','Sab','Aha'],BLN:['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember']
 },en:{
 login_title:'Sign in',email:'Email',pass:'Password',login_btn:'Sign in',daftar:'Create new account',
@@ -484,7 +564,7 @@ kat_title:'Spending this cycle',jumlah:'Total',belum_belanja:'No spending yet th
 jadual:'Schedule',hari_ni:'Today',esok:'Tomorrow',tiada:'Nothing planned',kr_belum:(a,b)=>`Chores: ${a} of ${b} not done yet`,
 catat:'Add expense',jumlahRM:'Amount (RM)',tarikh:'Date',kategori:'Category',bayar_guna:'Paid with',nota:'Note',nota_ph:'e.g. lunch, Gentari, Lotus',simpan:'Save',
 amaran_mb:'The Maybank card should be frozen. Use an RHB card.',resit_semak:'Check the details from the receipt, then tap Save.',resit_gagal:'The AI could not read the amount. Fill it in, then tap Save.',buang:'Remove',
-rekod_bulan:'Records this cycle',hari_gaji:'Money-in day (1–28)',belum_rekod:'No records yet.',lihat_resit:'View receipt',padam:'Delete',pasti:'Sure?',
+rekod_bulan:'Records this cycle',bk_title:'Data backup',bk_simpan:'Back up now',bk_pulih:'Restore from a backup file',bk_nota:n=>n===null?'Data is stored only on this phone. No backup yet.':`Data is stored only on this phone. Last backup ${n} days ago.`,bk_ok:'Backup done. Save the file in Files or Google Drive.',bk_pulih_ok:'Data restored. Reloading…',bk_pulih_tanya:'Replace ALL data on this phone with the data from the backup file?',bk_gagal:'Failed: ',bk_ingat:'Time to back up your data',bk_ingat_sub:'It has been over 30 days. Tap here, then Back up now.',hari_gaji:'Money-in day (1–28)',belum_rekod:'No records yet.',lihat_resit:'View receipt',padam:'Delete',pasti:'Sure?',
 tetapan:'Budget settings',gaji:'Monthly income (allowance, loan, part-time)',had_bulan:'Monthly spending limit',had_makan:'Eating-out limit',bayar_hutang:'Monthly debt payment',simpan_tetapan:'Save settings',
 hutang_title:'Cards to pay off',hutang_sub:'These cards are frozen. Pay them off and do not use them.',belum_hutang:'No debts recorded yet.',
 rekod_bayar:'Record a payment',kad:'Card',simpan_bayar:'Save payment',sejarah:'Payment history',belum_bayar:'No payments yet.',
@@ -504,7 +584,7 @@ tambah_kr:'Add a chore',kerja:'Chore',kerja_ph:'e.g. Vacuum, laundry, take out t
 tukar_gambar:'Tap the photo to change it',nama:'Name',tema:'Theme',t_gelap:'Dark',t_terang:'Light',t_oren:'Orange',t_titik:'Dot',t_mono:'Mono',t_litar:'Race',t_krayon:'Crayon',c_title:'Adjust photo',c_sub:'Drag to reposition. Pinch or use the slider to zoom.',zum:'Zoom',putar:'Rotate',batal:'Cancel',t_jurnal:'Journal',t_kaca:'Glass',bahasa:'Language',
 jemput:'Invite a household member',jemput_sub:'Enter their email. Once they sign up with it, they can get in.',jemput_btn:'Invite',ahli:'Members: ',menunggu:' · Pending: ',keluar:'Sign out',
 disimpan:x=>'Saved '+x,masuk_jumlah:'Enter an amount',tetapan_ok:'Settings saved',jemput_ok:'Invite saved',hutang_dulu:'Add a debt first',bayar_ok:'Payment recorded',hutang_ok:'Debt saved',kal_ok:'Added to the calendar',kr_ok:'Chore added',dipadam:'Deleted',gagal_simpan:'Could not save: ',gagal_buka:'Could not open the receipt',
-resit_ok:x=>'Receipt read: '+x,resit_tak:'Could not fully read the receipt',gagal_gambar:'Could not process the photo',ai_baca:'The AI is reading the receipt…',versi:v=>`New version ${v}, reloading…`,live:n=>`Signed in as ${n} · live`,muat:'Loading data…',ralat_muat:'Error loading data',gambar_ok:'Profile photo saved',nama_ok:'Name saved',
+resit_ok:x=>'Receipt read: '+x,resit_tak:'Could not fully read the receipt',gagal_gambar:'Could not process the photo',ai_baca:'The AI is reading the receipt…',versi:v=>`New version ${v}, reloading…`,live:n=>`Data is stored on this phone`,muat:'Loading data…',ralat_muat:'Error loading data',gambar_ok:'Profile photo saved',nama_ok:'Name saved',
 HARI:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],HP:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],BLN:['January','February','March','April','May','June','July','August','September','October','November','December']
 }};
 let BHS=document.documentElement.lang==='en'?'en':'ms';
@@ -914,6 +994,12 @@ $('#daftar').addEventListener('click',async()=>{const email=$('#lEmail').value.t
  const{data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});if(error){$('#lMsg').textContent=t('lm_gagalDaftar')+error.message;return}
  $('#lPass').value='';if(data.session)selepasLogin();else $('#lMsg').textContent=t('lm_sahkan')});
 $('#keluar').addEventListener('click',async()=>{await sb.auth.signOut();location.hash='';location.reload()});
+function bkKemas(){const n=ouraHariSejakBackup(),ada=(S.belanja.length+S.hutang.length+S.kitaran.length+S.acara.length)>0;$('#bkNota').textContent=t('bk_nota',n);$('#bkIngat').classList.toggle('hide',!(ada&&(n===null?(Date.now()-(+localStorage.getItem('oura_mula')||Date.now()))>30*864e5:n>30)))}
+if(!localStorage.getItem('oura_mula'))localStorage.setItem('oura_mula',Date.now());
+$('#bkSimpan').addEventListener('click',async()=>{try{if(await ouraBackup())toast(t('bk_ok'));bkKemas()}catch(e){toast(t('bk_gagal')+e.message)}});
+$('#bkPulih').addEventListener('click',()=>$('#bkFail').click());
+$('#bkFail').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f||!confirm(t('bk_pulih_tanya')))return;try{await ouraPulih(f);toast(t('bk_pulih_ok'));setTimeout(()=>location.reload(),800)}catch(x){toast(t('bk_gagal')+x.message)}});
+setInterval(bkKemas,5000);setTimeout(bkKemas,1200);addEventListener('hashchange',()=>setTimeout(bkKemas,50));
 terapBahasa();
 (async()=>{const{data}=await sb.auth.getSession();if(data.session)selepasLogin();else tunjuk(false)})();
 }
